@@ -1,0 +1,16 @@
+{:deps   {:aliases [:dev]}
+ :nrepl  {:port 9000}
+
+ :builds
+ {:main
+  {:target     :browser
+   :output-dir "resources/public/js/main"
+   :asset-path "/js/main"
+
+   :modules {:main {:init-fn app.client/init}}
+
+   :devtools
+   {:after-load  app.client/refresh
+    :preloads    [com.fulcrologic.devtools.chrome-preload]
+    :http-root   "resources/public"
+    :http-port   8000}}}}

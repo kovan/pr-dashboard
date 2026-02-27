@@ -1,0 +1,10 @@
+@import "tailwindcss";
+
+@theme {
+  --color-github-green: #238636;
+  --color-github-red: #da3633;
+  --color-github-yellow: #d29922;
+  --color-github-purple: #8957e5;
+  --color-github-blue: #58a6ff;
+  --color-github-gray: #8b949e;
+}

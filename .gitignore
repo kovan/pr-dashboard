@@ -1,0 +1,11 @@
+node_modules/
+.shadow-cljs/
+.cpcache/
+.nrepl-port
+resources/public/js/
+resources/public/css/output.css
+target/
+.vercel/
+*.log
+.env
+.env.local

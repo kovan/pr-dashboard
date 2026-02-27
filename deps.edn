@@ -1,0 +1,10 @@
+{:paths   ["src/main" "resources"]
+
+ :deps    {org.clojure/clojure    {:mvn/version "1.12.1"}
+           com.fulcrologic/fulcro {:mvn/version "3.9.3"}}
+
+ :aliases {:dev {:extra-paths ["src/dev"]
+                 :extra-deps  {org.clojure/clojurescript      {:mvn/version "1.12.42"}
+                               thheller/shadow-cljs           {:mvn/version "3.2.0"}
+                               com.fulcrologic/fulcro-inspect {:mvn/version "1.0.4"}
+                               binaryage/devtools             {:mvn/version "1.0.7"}}}}}
