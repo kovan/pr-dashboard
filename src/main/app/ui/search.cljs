@@ -13,7 +13,7 @@
   (let [on-submit (fn [e]
                     (.preventDefault e)
                     (when (seq input)
-                      (comp/transact! this [(mutations/load-prs {:username input})])))]
+                      (mutations/load-prs-for-user! input)))]
     (dom/form {:onSubmit  on-submit
                :className "flex items-center gap-3 w-full max-w-lg"}
       (dom/div {:className "relative flex-1"}

@@ -34,9 +34,9 @@
                    :dashboard/sort-by   :updated
                    :dashboard/rate-limit nil}
    :route-segment  ["dashboard"]
-   :componentDidMount (fn [this]
+   :componentDidMount (fn [_this]
                         (when (auth/logged-in?)
-                          (comp/transact! this [(mutations/auto-load-viewer-prs {})])))}
+                          (mutations/auto-load-viewer-prs!)))}
 
   (dom/div {:className "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6"}
 

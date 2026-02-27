@@ -1,51 +1,83 @@
 (ns app.mutations
   (:require
     [com.fulcrologic.fulcro.mutations :as m :refer [defmutation]]
-    [com.fulcrologic.fulcro.algorithms.merge :as merge]
     [com.fulcrologic.fulcro.components :as comp]
+    [app.application :refer [SPA]]
     [app.github.api :as api]))
 
 ;; ---------------------------------------------------------------------------
-;; Helpers
+;; Simple state mutations (synchronous only)
 ;; ---------------------------------------------------------------------------
 
-(defn- merge-prs-into-state [s prs rate-limit total-count]
-  (-> (reduce
-        (fn [s pr]
-          (let [id (:pr/id pr)]
-            (-> s
-                (assoc-in [:pr/id id] pr)
-                (update-in [:component/id :dashboard :dashboard/prs]
-                           conj [:pr/id id]))))
-        s
-        prs)
-      (assoc-in [:component/id :dashboard :dashboard/loading?] false)
-      (assoc-in [:component/id :dashboard :dashboard/total-count] total-count)
-      (assoc-in [:component/id :dashboard :dashboard/rate-limit] rate-limit)))
+(defmutation set-dashboard-loading [{:keys [loading?]}]
+  (action [{:keys [state]}]
+    (swap! state assoc-in [:component/id :dashboard :dashboard/loading?] loading?)))
 
-(defn- set-loading-error [s err-msg]
-  (-> s
-      (assoc-in [:component/id :dashboard :dashboard/loading?] false)
-      (assoc-in [:component/id :dashboard :dashboard/error] err-msg)))
-
-;; ---------------------------------------------------------------------------
-;; PR Loading
-;; ---------------------------------------------------------------------------
-
-(defmutation load-prs [{:keys [username]}]
-  (action [{:keys [app state]}]
+(defmutation set-dashboard-error [{:keys [message]}]
+  (action [{:keys [state]}]
     (swap! state (fn [s]
                    (-> s
-                       (assoc-in [:component/id :dashboard :dashboard/loading?] true)
+                       (assoc-in [:component/id :dashboard :dashboard/loading?] false)
+                       (assoc-in [:component/id :dashboard :dashboard/error] message))))))
+
+(defmutation set-dashboard-username [{:keys [username]}]
+  (action [{:keys [state]}]
+    (swap! state (fn [s]
+                   (-> s
                        (assoc-in [:component/id :dashboard :dashboard/error] nil)
                        (assoc-in [:component/id :dashboard :dashboard/username] username)
-                       (assoc-in [:component/id :dashboard :dashboard/prs] []))))
-    (-> (api/fetch-all-prs username)
-        (.then (fn [{:keys [prs rate-limit total-count]}]
-                 (swap! state #(merge-prs-into-state % prs rate-limit total-count))))
-        (.catch (fn [err]
-                  (js/console.error "Failed to load PRs:" err)
-                  (swap! state #(set-loading-error % (.-message err))))))))
+                       (assoc-in [:component/id :dashboard :dashboard/prs] [])
+                       (assoc-in [:component/id :search :search/input] username))))))
+
+(defmutation merge-pr-results [{:keys [prs rate-limit total-count]}]
+  (action [{:keys [state]}]
+    (swap! state (fn [s]
+                   (-> (reduce
+                         (fn [s pr]
+                           (let [id (:pr/id pr)]
+                             (-> s
+                                 (assoc-in [:pr/id id] pr)
+                                 (update-in [:component/id :dashboard :dashboard/prs]
+                                            conj [:pr/id id]))))
+                         s
+                         prs)
+                       (assoc-in [:component/id :dashboard :dashboard/loading?] false)
+                       (assoc-in [:component/id :dashboard :dashboard/total-count] total-count)
+                       (assoc-in [:component/id :dashboard :dashboard/rate-limit] rate-limit))))))
+
+;; ---------------------------------------------------------------------------
+;; Async helpers (called from component lifecycle, NOT from mutations)
+;; ---------------------------------------------------------------------------
+
+(defn load-prs-for-user!
+  "Fetch and display PRs for the given username. Called from UI event handlers."
+  [username]
+  (comp/transact! SPA [(set-dashboard-loading {:loading? true})])
+  (comp/transact! SPA [(set-dashboard-username {:username username})])
+  (-> (api/fetch-all-prs username)
+      (.then (fn [{:keys [prs rate-limit total-count]}]
+               (comp/transact! SPA [(merge-pr-results {:prs         prs
+                                                       :rate-limit  rate-limit
+                                                       :total-count total-count})])))
+      (.catch (fn [err]
+                (js/console.error "Failed to load PRs:" err)
+                (comp/transact! SPA [(set-dashboard-error {:message (.-message err)})])))))
+
+(defn auto-load-viewer-prs!
+  "Fetch authenticated user's login then load their PRs. Called from componentDidMount."
+  []
+  (comp/transact! SPA [(set-dashboard-loading {:loading? true})])
+  (-> (api/fetch-viewer)
+      (.then (fn [login]
+               (comp/transact! SPA [(set-dashboard-username {:username login})])
+               (api/fetch-all-prs login)))
+      (.then (fn [{:keys [prs rate-limit total-count]}]
+               (comp/transact! SPA [(merge-pr-results {:prs         prs
+                                                       :rate-limit  rate-limit
+                                                       :total-count total-count})])))
+      (.catch (fn [err]
+                (js/console.error "Failed to auto-load PRs:" err)
+                (comp/transact! SPA [(set-dashboard-error {:message (.-message err)})])))))
 
 ;; ---------------------------------------------------------------------------
 ;; Filters & Sort
@@ -62,25 +94,3 @@
 (defmutation toggle-dark-mode [_]
   (action [{:keys [state]}]
     (swap! state update-in [:component/id :nav :nav/dark-mode?] not)))
-
-;; ---------------------------------------------------------------------------
-;; Auto-load authenticated user's PRs
-;; ---------------------------------------------------------------------------
-
-(defmutation auto-load-viewer-prs [_]
-  (action [{:keys [state]}]
-    (let [already-loaded? (get-in @state [:component/id :dashboard :dashboard/username])]
-      (when-not already-loaded?
-        (swap! state assoc-in [:component/id :dashboard :dashboard/loading?] true)
-        (-> (api/fetch-viewer)
-            (.then (fn [login]
-                     (swap! state (fn [s]
-                                    (-> s
-                                        (assoc-in [:component/id :dashboard :dashboard/username] login)
-                                        (assoc-in [:component/id :search :search/input] login))))
-                     (api/fetch-all-prs login)))
-            (.then (fn [{:keys [prs rate-limit total-count]}]
-                     (swap! state #(merge-prs-into-state % prs rate-limit total-count))))
-            (.catch (fn [err]
-                      (js/console.error "Failed to auto-load PRs:" err)
-                      (swap! state #(set-loading-error % (.-message err))))))))))

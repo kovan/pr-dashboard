@@ -13,7 +13,7 @@
        remaining
        resetAt
      }
-     search(query: $searchQuery, type: ISSUE, first: 50, after: $cursor) {
+     search(query: $searchQuery, type: ISSUE, first: 25, after: $cursor) {
        issueCount
        pageInfo {
          hasNextPage
