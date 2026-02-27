@@ -9,11 +9,10 @@
   "query($searchQuery: String!, $cursor: String) {
      rateLimit {
        limit
-       cost
        remaining
        resetAt
      }
-     search(query: $searchQuery, type: ISSUE, first: 25, after: $cursor) {
+     search(query: $searchQuery, type: ISSUE, first: 40, after: $cursor) {
        issueCount
        pageInfo {
          hasNextPage
@@ -25,7 +24,6 @@
              number
              title
              url
-             body
              state
              isDraft
              createdAt
@@ -54,13 +52,13 @@
              comments {
                totalCount
              }
-             reviews(first: 20) {
+             reviews(last: 10) {
                nodes {
-                 author { login avatarUrl }
+                 author { login }
                  state
                }
              }
-             reviewRequests(first: 10) {
+             reviewRequests(first: 5) {
                nodes {
                  requestedReviewer {
                    ... on User { login }
@@ -72,21 +70,6 @@
                  commit {
                    statusCheckRollup {
                      state
-                     contexts(first: 50) {
-                       nodes {
-                         ... on CheckRun {
-                           name
-                           conclusion
-                           status
-                           detailsUrl
-                         }
-                         ... on StatusContext {
-                           context
-                           state
-                           targetUrl
-                         }
-                       }
-                     }
                    }
                  }
                }
@@ -134,17 +117,19 @@
                      :total-count (:issueCount search)})))))))
 
 (defn fetch-all-prs
-  "Fetch all pages of PRs for a username. Returns a promise."
-  ([username] (fetch-all-prs username nil []))
-  ([username cursor acc]
+  "Fetch all pages of PRs for a username. Returns a promise.
+   Optional on-page callback receives {:prs [...] :rate-limit ... :total-count n}
+   for each page as it arrives (enables progressive rendering)."
+  ([username] (fetch-all-prs username nil nil))
+  ([username on-page] (fetch-all-prs username on-page nil))
+  ([username on-page cursor]
    (-> (fetch-prs username cursor)
        (.then (fn [{:keys [prs page-info rate-limit total-count]}]
-                (let [all-prs (into acc prs)]
-                  (if (:hasNextPage page-info)
-                    (fetch-all-prs username (:endCursor page-info) all-prs)
-                    {:prs         all-prs
-                     :rate-limit  rate-limit
-                     :total-count total-count})))))))
+                (when on-page
+                  (on-page {:prs prs :rate-limit rate-limit :total-count total-count}))
+                (if (:hasNextPage page-info)
+                  (fetch-all-prs username on-page (:endCursor page-info))
+                  {:rate-limit rate-limit :total-count total-count}))))))
 
 (defn fetch-viewer
   "Fetch the authenticated user's login. Returns a promise resolving to the login string."

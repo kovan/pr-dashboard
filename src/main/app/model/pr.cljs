@@ -6,25 +6,12 @@
   (let [commit (-> commit-nodes first :commit)
         rollup (:statusCheckRollup commit)]
     (when rollup
-      {:ci/state    (-> (:state rollup) str/lower-case keyword)
-       :ci/checks   (->> (get-in rollup [:contexts :nodes])
-                         (mapv (fn [check]
-                                 (if (:name check)
-                                   ;; CheckRun
-                                   {:check/name       (:name check)
-                                    :check/conclusion (some-> (:conclusion check) str/lower-case keyword)
-                                    :check/status     (some-> (:status check) str/lower-case keyword)
-                                    :check/url        (:detailsUrl check)}
-                                   ;; StatusContext
-                                   {:check/name   (:context check)
-                                    :check/state  (some-> (:state check) str/lower-case keyword)
-                                    :check/url    (:targetUrl check)}))))})))
+      (-> (:state rollup) str/lower-case keyword))))
 
 (defn- parse-reviews [review-nodes]
   (->> review-nodes
        (mapv (fn [r]
                {:review/author (get-in r [:author :login])
-                :review/avatar (get-in r [:author :avatarUrl])
                 :review/state  (some-> (:state r) str/lower-case keyword)}))))
 
 (defn- parse-labels [label-nodes]
@@ -45,11 +32,10 @@
   (let [repo-name (get-in node [:repository :nameWithOwner])
         pr-number (:number node)
         pr-id     (str repo-name "#" pr-number)
-        ci-data   (parse-ci-state (get-in node [:commits :nodes]))]
+        ci-state  (parse-ci-state (get-in node [:commits :nodes]))]
     {:pr/id              pr-id
      :pr/number          pr-number
      :pr/title           (:title node)
-     :pr/body            (:body node)
      :pr/url             (:url node)
      :pr/state           (-> (:state node) str/lower-case keyword)
      :pr/is-draft        (:isDraft node)
@@ -63,8 +49,7 @@
      :pr/changed-files   (:changedFiles node)
      :pr/base-branch     (:baseRefName node)
      :pr/head-branch     (:headRefName node)
-     :pr/ci-state        (:ci/state ci-data)
-     :pr/checks          (:ci/checks ci-data)
+     :pr/ci-state        ci-state
      :pr/comment-count   (get-in node [:comments :totalCount])
      :pr/labels          (parse-labels (get-in node [:labels :nodes]))
      :pr/reviews         (parse-reviews (get-in node [:reviews :nodes]))

@@ -21,7 +21,7 @@
            :pr/comment-count :pr/days-stale
            :pr/created-at :pr/updated-at
            :pr/base-branch :pr/head-branch
-           :pr/checks :pr/author :pr/author-avatar]
+           :pr/author :pr/author-avatar]
    :ident :pr/id}
 
   (dom/div {:className "group relative bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-lg p-4 hover:border-gray-300 dark:hover:border-gray-700 transition-colors"}

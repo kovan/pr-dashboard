@@ -58,15 +58,17 @@
         (dom/span {:className "font-medium"} "Error: ")
         error))
 
-    ;; Loading
+    ;; Loading indicator (shown inline, doesn't block content)
     (when loading?
-      (dom/div {:className "flex items-center justify-center py-12"}
-        (dom/div {:className "flex items-center gap-3 text-gray-500 dark:text-gray-400"}
-          (dom/div {:className "w-5 h-5 border-2 border-gray-300 dark:border-gray-600 border-t-blue-600 rounded-full animate-spin"})
-          (dom/span {:className "text-sm"} "Fetching pull requests..."))))
+      (dom/div {:className "flex items-center gap-3 text-gray-500 dark:text-gray-400 py-2"}
+        (dom/div {:className "w-4 h-4 border-2 border-gray-300 dark:border-gray-600 border-t-blue-600 rounded-full animate-spin"})
+        (dom/span {:className "text-sm"}
+          (if (seq prs)
+            (str "Loading more... (" (count prs) " so far)")
+            "Fetching pull requests..."))))
 
-    ;; Dashboard content (prs is already denormalized by Fulcro's query engine)
-    (when (and (not loading?) (seq prs))
+    ;; Dashboard content — show as soon as first page arrives
+    (when (seq prs)
       (dom/div {:className "space-y-6"}
 
         ;; Stats
