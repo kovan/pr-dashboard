@@ -64,7 +64,6 @@
                nodes {
                  requestedReviewer {
                    ... on User { login }
-                   ... on Team { name }
                  }
                }
              }
@@ -146,3 +145,11 @@
                     {:prs         all-prs
                      :rate-limit  rate-limit
                      :total-count total-count})))))))
+
+(defn fetch-viewer
+  "Fetch the authenticated user's login. Returns a promise resolving to the login string."
+  []
+  (-> (fetch-graphql "query { viewer { login } }" {})
+      (.then (fn [response]
+               (or (get-in response [:data :viewer :login])
+                   (throw (js/Error. "Could not determine GitHub username")))))))

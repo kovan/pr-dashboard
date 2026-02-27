@@ -3,6 +3,7 @@
     [com.fulcrologic.fulcro.components :as comp :refer [defsc]]
     [com.fulcrologic.fulcro.dom :as dom]
     [com.fulcrologic.fulcro.routing.dynamic-routing :as dr]
+    [app.github.auth :as auth]
     [app.ui.search :as search]
     [app.ui.filters :as filters]
     [app.ui.stats :as stats]
@@ -32,7 +33,10 @@
                    :dashboard/filters   {:state :all :review :all :repo nil}
                    :dashboard/sort-by   :updated
                    :dashboard/rate-limit nil}
-   :route-segment ["dashboard"]}
+   :route-segment  ["dashboard"]
+   :componentDidMount (fn [this]
+                        (when (auth/logged-in?)
+                          (comp/transact! this [(mutations/auto-load-viewer-prs {})])))}
 
   (dom/div {:className "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6"}
 

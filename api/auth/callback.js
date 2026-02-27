@@ -1,48 +1,72 @@
-export default async function handler(request) {
-  const url = new URL(request.url);
-  const code = url.searchParams.get("code");
-  const state = url.searchParams.get("state");
+import https from "node:https";
+
+export default async function handler(req, res) {
+  const { code, state } = req.query;
 
   if (!code) {
-    return new Response("Missing code parameter", { status: 400 });
+    return res.status(400).json({ error: "Missing code parameter" });
   }
 
-  try {
-    const tokenResponse = await fetch(
-      "https://github.com/login/oauth/access_token",
-      {
-        method: "POST",
-        headers: {
-          Accept: "application/json",
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          client_id: process.env.GITHUB_CLIENT_ID,
-          client_secret: process.env.GITHUB_CLIENT_SECRET,
-          code: code,
-        }),
-      }
-    );
+  const postData = JSON.stringify({
+    client_id: process.env.GITHUB_CLIENT_ID,
+    client_secret: process.env.GITHUB_CLIENT_SECRET,
+    code: code,
+  });
 
-    const data = await tokenResponse.json();
+  const options = {
+    hostname: "github.com",
+    path: "/login/oauth/access_token",
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      "Content-Length": Buffer.byteLength(postData),
+      "User-Agent": "PR-Dashboard",
+    },
+  };
 
-    if (data.error) {
-      return new Response(
-        `<html><body><script>window.location.href = "/#/?error=${encodeURIComponent(data.error_description || data.error)}";</script></body></html>`,
-        { headers: { "Content-Type": "text/html" } }
-      );
-    }
+  return new Promise((resolve) => {
+    const ghReq = https.request(options, (ghRes) => {
+      let body = "";
+      ghRes.on("data", (chunk) => (body += chunk));
+      ghRes.on("end", () => {
+        let data;
+        try {
+          data = JSON.parse(body);
+        } catch (e) {
+          res.status(500).json({
+            error: "Failed to parse GitHub response",
+            status: ghRes.statusCode,
+            body: body.substring(0, 500),
+          });
+          return resolve();
+        }
 
-    // Redirect back to the SPA with the token
-    const origin = url.origin;
-    return new Response(
-      `<html><body><script>window.location.href = "/#/auth-callback?token=${data.access_token}";</script></body></html>`,
-      { headers: { "Content-Type": "text/html" } }
-    );
-  } catch (err) {
-    return new Response(
-      `<html><body><script>window.location.href = "/#/?error=${encodeURIComponent("Authentication failed")}";</script></body></html>`,
-      { headers: { "Content-Type": "text/html" } }
-    );
-  }
+        if (data.error || !data.access_token) {
+          res.status(400).json({
+            github_error: data.error,
+            github_description: data.error_description,
+            github_status: ghRes.statusCode,
+            sent_payload_length: postData.length,
+          });
+          return resolve();
+        }
+
+        res
+          .setHeader("Content-Type", "text/html")
+          .send(
+            `<html><body><script>window.location.href = "/#/auth-callback?token=${data.access_token}";</script></body></html>`
+          );
+        resolve();
+      });
+    });
+
+    ghReq.on("error", (err) => {
+      res.status(500).json({ error: "Request failed", message: err.message });
+      resolve();
+    });
+
+    ghReq.write(postData);
+    ghReq.end();
+  });
 }

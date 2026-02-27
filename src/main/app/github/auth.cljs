@@ -6,7 +6,7 @@
 
 (def client-id
   (or (some-> js/window .-PR_DASHBOARD_CLIENT_ID)
-      "GITHUB_CLIENT_ID"))
+      "Ov23ct8y7eBeW7heKtuo"))
 
 (defn login-url []
   (let [redirect-uri (str (.. js/window -location -origin) "/api/auth/callback")
